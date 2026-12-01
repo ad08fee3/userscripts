@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         githubCollapseJunk
-// @version      1.20
+// @version      1.21
 // @description  Auto-collapses low-value "junk" files (tests, lock files, binaries, generated code, etc) on GitHub PR, commit, and compare diff pages, with a toggle button to show/hide them.
 // @match        https://github.com/*
 // @downloadURL  https://github.com/ad08fee3/userscripts/raw/refs/heads/main/userscripts/githubCollapseJunk/githubCollapseJunk.user.js
@@ -82,11 +82,14 @@ if (!DEBUG_LOGGING_ENABLED) {
         legacyTreeFolderLabel: ':scope > button .ActionList-item-label',
         // The PR header's own +N/-N diffstat (e.g. "+859"/"-5", plus a
         // visually-hidden "Lines changed: 859 additions & 5 deletions" span
-        // for screen readers) - rewritten to a junk-excluded total.
-        prHeaderWrapper: '[class*="rightContentWrapper__"]',
-        prHeaderAdditions: '[class*="rightContentWrapper__"] .fgColor-success',
-        prHeaderDeletions: '[class*="rightContentWrapper__"] .fgColor-danger',
-        prHeaderSrOnly: '[class*="rightContentWrapper__"] .sr-only',
+        // for screen readers) - rewritten to a junk-excluded total. The current
+        // header puts it in a diffStat__ div beside the branch names; the older
+        // header put it in rightContentWrapper__, which the current header still
+        // renders but leaves empty, so that one only counts if it holds a stat.
+        prHeaderWrapper: '[class*="diffStat__"], [class*="rightContentWrapper__"]:has(.fgColor-success, .fgColor-danger)',
+        prHeaderAdditions: ':is([class*="diffStat__"], [class*="rightContentWrapper__"]) .fgColor-success',
+        prHeaderDeletions: ':is([class*="diffStat__"], [class*="rightContentWrapper__"]) .fgColor-danger',
+        prHeaderSrOnly: ':is([class*="diffStat__"], [class*="rightContentWrapper__"]) .sr-only',
         // The header's collapse chevron points right while the file is collapsed.
         // Used instead of a collapsed CSS-module class, whose hashed name GitHub
         // reships without warning.
@@ -503,8 +506,8 @@ if (!DEBUG_LOGGING_ENABLED) {
         logPhase('(page)', 'line-stat-totals', `added=${linesAdded} changed=${linesChanged} deleted=${linesDeleted}`);
     }
 
-    // The page-level "+N"/"-N" diffstat. A PR page has it in the header's
-    // rightContentWrapper; a commit page has it in the files-changed summary row,
+    // The page-level "+N"/"-N" diffstat. A PR page has it in the header (see
+    // SEL.prHeaderWrapper); a commit page has it in the files-changed summary row,
     // as the child whose text starts with "+N". Elements may be null (GitHub
     // omits a zero count, and commit pages have no screen-reader summary).
     function getHeaderStatsWrapper() {
