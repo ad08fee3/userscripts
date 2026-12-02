@@ -8,7 +8,7 @@ Automatically collapses low-value "junk" files on GitHub PR diff pages, so you c
 
 Junk buckets detected out of the box:
 
-- Test files (`*_test.go`)
+- Test files (`*_test.go`, etc)
 - `package-lock.json`, `go.mod`, `go.sum`
 - `*.svg` files
 - Deleted files

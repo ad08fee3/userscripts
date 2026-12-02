@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         githubCollapseJunk
-// @version      1.21
+// @version      1.22
 // @description  Auto-collapses low-value "junk" files (tests, lock files, binaries, generated code, etc) on GitHub PR, commit, and compare diff pages, with a toggle button to show/hide them.
 // @match        https://github.com/*
 // @downloadURL  https://github.com/ad08fee3/userscripts/raw/refs/heads/main/userscripts/githubCollapseJunk/githubCollapseJunk.user.js
@@ -150,6 +150,7 @@ if (!DEBUG_LOGGING_ENABLED) {
                 /_test\.[a-z0-9]+$/i,
                 /Test\.[a-z0-9]+$/,
                 /\.spec\.(ts|tsx|js|jsx)$/,
+                /_spec\.rb$/,
                 /\.test\.(ts|tsx|js|jsx)$/,
                 /\.stories\.(ts|tsx|js|jsx)$/,
                 /\.test-d\.(ts|tsx|js|jsx)$/];
