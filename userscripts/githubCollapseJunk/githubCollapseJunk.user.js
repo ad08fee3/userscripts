@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         githubCollapseJunk
-// @version      1.22
+// @version      1.23
 // @description  Auto-collapses low-value "junk" files (tests, lock files, binaries, generated code, etc) on GitHub PR, commit, and compare diff pages, with a toggle button to show/hide them.
 // @match        https://github.com/*
 // @downloadURL  https://github.com/ad08fee3/userscripts/raw/refs/heads/main/userscripts/githubCollapseJunk/githubCollapseJunk.user.js
@@ -147,11 +147,8 @@ if (!DEBUG_LOGGING_ENABLED) {
         { tier: 1, name: 'Binary', displayName: 'Binary file', classify: (fileMeta) => fileMeta.isBinary === true },
         { tier: 1, name: 'Test Files', displayName: 'Test', classify: (fileMeta) => {
             const testPatterns = [
-                /_test\.[a-z0-9]+$/i,
-                /Test\.[a-z0-9]+$/,
-                /\.spec\.(ts|tsx|js|jsx)$/,
-                /_spec\.rb$/,
-                /\.test\.(ts|tsx|js|jsx)$/,
+                /[-_.](test|spec)\.[a-z0-9]+$/i,
+                /[a-z](Test|Spec)\.[a-z0-9]+$/,
                 /\.stories\.(ts|tsx|js|jsx)$/,
                 /\.test-d\.(ts|tsx|js|jsx)$/];
             return testPatterns.some(pattern => pattern.test(fileMeta.path));
