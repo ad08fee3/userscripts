@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         githubCollapsibleHeaderBars
-// @version      1.9
+// @version      1.10
 // @description  Makes GitHub header bars fully clickable to collapse content (PR file headers, comment threads, etc). Detects Refined Github dynamically to avoid double-handling.
 // @match        https://github.com/*
 // @downloadURL  https://github.com/ad08fee3/userscripts/raw/refs/heads/main/userscripts/githubCollapsibleHeaderBars/githubCollapsibleHeaderBars.user.js
@@ -80,7 +80,14 @@
         [/\/compare\//, deferredDiffFileHandlers],
         // PR Overview/Discussion page
         [/\/pull\/\d+\/?$/, [
-            // Comment thread headers
+            // Review comment thread headers (React timeline). Individual comment headers
+            // share the `header__<hash>` class, so match only the ones whose row holds the
+            // thread expand/collapse chevron.
+            {
+                selector: '[class*="header__"]:has(> div > button[data-telemetry-action^="pull_requests.thread."])',
+                getButton: (header) => header.querySelector(':scope > div > button[data-telemetry-action^="pull_requests.thread."]')
+            },
+            // Comment thread headers (legacy timeline)
             {
                 selector: '.d-flex.flex-items-center.p-2.rounded-top-2.bgColor-muted',
                 getButton: (header) => {
