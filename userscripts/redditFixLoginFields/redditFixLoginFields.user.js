@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         Reddit Login Autofill Fix
-// @version      1.0
+// @version      1.1
 // @description  Restore Firefox username autofill on Reddit's broken login page.
 // @match        https://old.reddit.com/login*
 // @downloadURL  https://github.com/ad08fee3/userscripts/raw/refs/heads/main/userscripts/redditFixLoginFields/redditFixLoginFields.user.js
@@ -276,6 +276,15 @@
         // Keep it inside Reddit's login component's light DOM.
         if (bridge.parentElement !== login) {
             login.appendChild(bridge);
+
+            // Automatically focus the username field after insertion.
+            requestAnimationFrame(() => {
+                const username = bridge.querySelector(
+                    'input[autocomplete="username"]'
+                );
+
+                username?.focus();
+            });
         }
 
         const bridgeUsername =
