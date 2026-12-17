@@ -17,6 +17,7 @@ Eventually this will include scripts I pull in from other places that I want to 
 | [githubCollapseJunk](userscripts/githubCollapseJunk/README.md) | Automatically collapses low-value "junk" files (tests, lock files, binaries, generated code, etc) on GitHub PR diff pages. |
 | [githubDiffWhitespace](userscripts/githubDiffWhitespace/README.md) | Makes GitHub compare pages hide whitespace changes by default. |
 | [githubWideInlineComments](userscripts/githubWideInlineComments/README.md) | Widens inline PR review comments so threads use more of the available space. |
+| [gmailSenderPhotos](userscripts/gmailSenderPhotos/README.md) | Replaces Gmail's placeholder sender-photo with the sender's custom photo from their profile, when they have one. |
 | [hideSignInWithGoogle](userscripts/hideSignInWithGoogle/README.md) | Closes the stupid _"sIgN iN wItH gOoGlE?"_ pop-up that happens on every site. |
 | [instagramFixer](userscripts/instagramFixer/README.md) | Closes the stupid _"pLeAsE lOg iN"_ modal and unmutes Instagram reels automatically. |
 | [oktaAutoLogin](userscripts/oktaAutoLogin/README.md) | Automatically submits the Okta login form if your username is pre-filled. Reduces a few clicks from the  login process. |
