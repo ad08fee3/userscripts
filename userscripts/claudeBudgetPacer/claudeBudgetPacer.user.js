@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         claudeBudgetPacer
-// @version      1.7
+// @version      1.8
 // @description  Shows spending progress relative to monthly budget and days remaining on Claude API usage page
 // @match        https://claude.ai/*
 // @downloadURL  https://github.com/ad08fee3/userscripts/raw/refs/heads/main/userscripts/claudeBudgetPacer/claudeBudgetPacer.user.js
@@ -12,34 +12,8 @@
 (function() {
     'use strict';
 
-    // Get current date/time in local timezone (America/Los_Angeles)
-    function getLocalNow() {
-        const formatter = new Intl.DateTimeFormat('en-US', {
-            timeZone: 'America/Los_Angeles',
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit',
-            hour: '2-digit',
-            minute: '2-digit',
-            second: '2-digit',
-            hour12: false
-        });
-        const parts = formatter.formatToParts(new Date());
-        const partMap = {};
-        parts.forEach(p => {
-            partMap[p.type] = p.value;
-        });
-        return new Date(
-            parseInt(partMap.year),
-            parseInt(partMap.month) - 1,
-            parseInt(partMap.day),
-            parseInt(partMap.hour),
-            parseInt(partMap.minute),
-            parseInt(partMap.second)
-        );
-    }
-
-    // The business day runs 8am-5pm, which lines up with the 5pm budget reset.
+    // The business day runs 8am-5pm in the browser's time zone, which is also the
+    // zone the page uses to display the reset time.
     const BUSINESS_DAY_START_HOUR = 8;
     const BUSINESS_DAY_END_HOUR = 17;
     const HOURS_PER_BUSINESS_DAY = BUSINESS_DAY_END_HOUR - BUSINESS_DAY_START_HOUR;
@@ -194,7 +168,7 @@
         const resetDate = new Date(year, month, dayStr, hour, minute, 0, 0);
 
         // If the reset date is in the past, it must be next year
-        if (resetDate < getLocalNow()) {
+        if (resetDate < new Date()) {
             resetDate.setFullYear(year + 1);
         }
 
@@ -253,9 +227,10 @@
         return new Date(Math.max.apply(null, candidates.map(date => date.getTime())));
     }
 
-    // Parse spend amount from text like "$499.17 of $2,000.00 spent"
+    // Parse spend amount from text like
+    // "You've used $499.17 of your $2,000.00 monthly limit. It resets on Dec 31."
     function parseSpendAmounts(spendText) {
-        const match = spendText.match(/\$([0-9,]+(?:\.\d{2})?)\s+of\s+\$([0-9,]+(?:\.\d{2})?)/);
+        const match = spendText.match(/\$([0-9,]+(?:\.\d{2})?)\s+of\s+your\s+\$([0-9,]+(?:\.\d{2})?)\s+monthly limit/);
         if (!match) return null;
 
         const spent = parseFloat(match[1].replace(/,/g, ''));
@@ -295,105 +270,70 @@
         };
     }
 
+    // Innermost div under root whose text matches. Ancestors come before their
+    // descendants in document order, so the last match is the most specific one.
+    function findInnermostDiv(root, pattern) {
+        return Array.from(root.querySelectorAll('div'))
+            .filter(el => pattern.test(el.textContent))
+            .pop();
+    }
+
+    const RESET_TEXT_PATTERN = /Resets/;
+    const PERCENT_LABEL_PATTERN = /^\s*\d+% used\s*$/;
+
     // Find and inject progress bars into the usage limits section
     function injectProgressBars() {
-        // Find the section that holds the monthly limit, by its contents rather
-        // than by a heading, since the app has removed headings here before.
-        const sections = Array.from(document.querySelectorAll('section'));
-        const section = sections.find(s =>
-            /\$[0-9,.]+\s+of\s+\$[0-9,.]+\s+spent/.test(s.textContent) &&
-            s.querySelector('[data-cds="Meter"]')
+        // Everything here is found by text and semantic attributes rather than by
+        // layout classes, since the app renames and restructures those often.
+        // The dollar amounts live in a heading above the section with the meter.
+        const headings = Array.from(document.querySelectorAll('h1,h2,h3,h4'));
+        const spendHeading = headings.find(h => parseSpendAmounts(h.textContent));
+        if (!spendHeading) {
+            return bail('no heading containing "$X of your $Y monthly limit"', {
+                path: location.pathname + location.hash,
+                headingTexts: headings.map(h => h.tagName + ': ' + h.textContent.trim().slice(0, 100))
+            });
+        }
+
+        const spendRow = Array.from(document.querySelectorAll('section [data-settings-item]')).find(el =>
+            !el.hasAttribute('data-usage-month-progress') &&
+            /monthly limit/i.test(el.textContent) &&
+            el.querySelector('[data-cds="Meter"]')
         );
-        if (!section) {
-            return bail('no <section> containing "$X of $Y spent" and a Meter', {
-                path: location.pathname,
-                sectionCount: sections.length,
-                headingTexts: Array.from(document.querySelectorAll('h1,h2,h3,h4'))
-                    .map(h => h.tagName + ': ' + h.textContent.trim().slice(0, 60)),
-                pageMentionsSpent: document.body.textContent.includes('spent')
+        if (!spendRow) {
+            return bail('no [data-settings-item] row containing "Monthly limit" and a Meter', {
+                meterCount: document.querySelectorAll('[data-cds="Meter"]').length,
+                rows: Array.from(document.querySelectorAll('[data-settings-item]')).map(describe)
             });
         }
 
         // Check if we've already injected (prevent double-injection on re-renders)
-        if (section.querySelector('[data-usage-month-progress]')) return;
+        if (spendRow.parentElement.querySelector('[data-usage-month-progress]')) return;
 
-        // Find the spend row by what it contains rather than by the class of its
-        // wrapper, which the app has renamed before (divide-y -> settings-group-dividers).
-        // The row is the outermost flex column holding both the "spent" text and the meter.
-        const spendRow = Array.from(section.querySelectorAll('div')).find(el =>
-            el.classList.contains('flex') &&
-            el.classList.contains('flex-col') &&
-            el.textContent.includes('spent') &&
-            el.querySelector('[data-cds="Meter"]')
-        );
-        if (!spendRow) {
-            return bail('no flex-col row containing both "spent" and a Meter', {
-                section: describe(section),
-                sectionMentionsSpent: section.textContent.includes('spent'),
-                meterCount: section.querySelectorAll('[data-cds="Meter"]').length,
-                flexColClasses: Array.from(section.querySelectorAll('div'))
-                    .filter(el => el.classList.contains('flex') && el.classList.contains('flex-col'))
-                    .map(el => el.className)
-            });
-        }
-
-        // Find the spend amount text div
-        const spendAmountDiv = Array.from(spendRow.querySelectorAll('div')).find(
-            el => el.textContent.includes('spent')
-        );
-        if (!spendAmountDiv) {
-            return bail('no div containing "spent" in the spend row', {
-                spendRow: describe(spendRow),
-                divTexts: Array.from(spendRow.querySelectorAll('div'))
-                    .map(el => el.textContent.replace(/\s+/g, ' ').trim().slice(0, 80))
-                    .filter(Boolean)
-                    .slice(0, 20)
-            });
-        }
-
-        // Find the reset text and left container
-        const leftContainer = spendAmountDiv.closest('[class*="w-80"]');
-        if (!leftContainer) {
-            return bail('spend amount has no [class*="w-80"] ancestor', {
-                spendAmountDiv: describe(spendAmountDiv),
-                ancestorClasses: (function() {
-                    const chain = [];
-                    let el = spendAmountDiv.parentElement;
-                    while (el && el !== spendRow.parentElement && chain.length < 6) {
-                        chain.push(el.className);
-                        el = el.parentElement;
-                    }
-                    return chain;
-                })()
-            });
-        }
-
-        const resetTextDiv = Array.from(leftContainer.querySelectorAll('div')).find(
-            el => el.textContent.includes('Resets')
-        );
-        if (!resetTextDiv) {
-            return bail('no div containing "Resets" in the left container', {
-                leftContainer: describe(leftContainer),
-                sectionMentionsResets: section.textContent.includes('Resets'),
-                sectionResetSnippet: (section.textContent.match(/Resets[^\n]{0,60}/) || [null])[0]
+        const existingMeter = spendRow.querySelector('[data-cds="Meter"]');
+        const resetTextDiv = findInnermostDiv(spendRow, RESET_TEXT_PATTERN);
+        const percentLabel = findInnermostDiv(spendRow, PERCENT_LABEL_PATTERN);
+        const titleId = existingMeter.querySelector('[role="meter"]')?.getAttribute('aria-labelledby');
+        const title = titleId && spendRow.querySelector('#' + CSS.escape(titleId));
+        if (!resetTextDiv || !percentLabel || !title) {
+            return bail('spend row is missing its reset text, percent label, or meter title', {
+                hasResetText: Boolean(resetTextDiv),
+                hasPercentLabel: Boolean(percentLabel),
+                hasTitle: Boolean(title),
+                spendRowHtml: spendRow.outerHTML.slice(0, 3000)
             });
         }
 
         const resetText = resetTextDiv.textContent;
-        const spendText = spendAmountDiv.textContent;
-
-        const amounts = parseSpendAmounts(spendText);
+        const amounts = parseSpendAmounts(spendHeading.textContent);
         const resetDate = parseResetDate(resetText);
-        if (!amounts || !resetDate) {
-            return bail('could not parse the spend or reset text', {
-                spendText: spendText.replace(/\s+/g, ' ').trim().slice(0, 200),
-                resetText: resetText.replace(/\s+/g, ' ').trim().slice(0, 200),
-                parsedAmounts: amounts,
-                parsedResetDate: resetDate ? resetDate.toString() : null
+        if (!resetDate) {
+            return bail('could not parse the reset text', {
+                resetText: resetText.replace(/\s+/g, ' ').trim().slice(0, 200)
             });
         }
 
-        const now = getLocalNow();
+        const now = new Date();
         const windowStart = resolveWindowStart(resetDate, now);
         const monthProgressPercent = getWindowProgressPercent(windowStart, now, resetDate);
         const budgetPerBusinessDay = getBudgetPerBusinessDay(amounts.spent, amounts.limit, now, resetDate);
@@ -410,7 +350,7 @@
         const spentPercent = amounts.limit === 0 ? 0 : (amounts.spent / amounts.limit) * 100;
 
         console.log('[claudeBudgetPacer]', {
-            now: now.toLocaleDateString() + ' ' + now.toLocaleTimeString('en-US', { timeZone: 'America/Los_Angeles' }),
+            now: now.toLocaleString(),
             resetDate: resetDate.toLocaleString(),
             windowStart: windowStart.toLocaleString(),
             spent: amounts.spent,
@@ -429,48 +369,20 @@
             budgetPerBusinessDay: '$' + budgetPerBusinessDay.toFixed(2) + `/business day (${HOURS_PER_BUSINESS_DAY} hours)`
         });
 
-        // Find the existing meter in the spend row
-        const existingMeter = spendRow.querySelector('[data-cds="Meter"]');
-        if (!existingMeter) {
-            return bail('no [data-cds="Meter"] in the spend row', {
-                spendRow: describe(spendRow),
-                dataCdsValuesInSection: Array.from(section.querySelectorAll('[data-cds]'))
-                    .map(el => el.getAttribute('data-cds')),
-                meterRolesInSection: section.querySelectorAll('[role="meter"]').length,
-                progressbarRolesInSection: section.querySelectorAll('[role="progressbar"]').length
-            });
-        }
-
-        // Find the percent label span (the one showing "25% used")
-        const percentLabelSpan = spendRow.querySelector('span[class*="text-footnote"][class*="text-secondary"]');
-        if (!percentLabelSpan) {
-            return bail('no percent label span (text-footnote + text-secondary) in the spend row', {
-                spanClasses: Array.from(spendRow.querySelectorAll('span')).map(el => ({
-                    className: el.className,
-                    text: el.textContent.trim().slice(0, 40)
-                }))
-            });
-        }
-
         // Clone the entire spend row to create the month progress row
         const monthProgressRow = spendRow.cloneNode(true);
         monthProgressRow.setAttribute('data-usage-month-progress', 'month-bar');
 
-        // Update the left side of the month progress row
-        const monthLeftContent = monthProgressRow.querySelector('[class*="w-80"]');
-        if (!monthLeftContent) {
-            bail('cloned row has no [class*="w-80"] left content; labels will be wrong');
-        }
-        if (monthLeftContent) {
-            const titleDiv = monthLeftContent.querySelector('[class*="text-body"]');
-            if (titleDiv) {
-                titleDiv.textContent = 'Month progress';
-            }
-            const descDiv = monthLeftContent.querySelector('[class*="text-footnote"]');
-            if (descDiv) {
-                descDiv.textContent = `Day ${currentCalendarDay} of ${totalCalendarDays} - Business day ${currentBusinessDay} of ${totalBusinessDays}`;
-            }
-        }
+        // Update the labels of the month progress row. The title gets its own id so
+        // the cloned meter is not labelled by the original "Monthly limit" title.
+        const monthTitleId = 'claude-budget-pacer-month-title';
+        const monthTitle = monthProgressRow.querySelector('#' + CSS.escape(titleId));
+        monthTitle.id = monthTitleId;
+        monthTitle.textContent = 'Month progress';
+        findInnermostDiv(monthProgressRow, RESET_TEXT_PATTERN).textContent =
+            `Day ${currentCalendarDay} of ${totalCalendarDays} - Business day ${currentBusinessDay} of ${totalBusinessDays}`;
+        findInnermostDiv(monthProgressRow, PERCENT_LABEL_PATTERN).textContent =
+            Math.round(monthProgressPercent) + '% through';
 
         // Update the meter fill in the month progress row
         const monthMeter = monthProgressRow.querySelector('[data-cds="Meter"]');
@@ -494,15 +406,10 @@
                     innerDiv.style.transform = `translateX(calc(var(--_meter-dir, -1) * (100% - min(100%, max(${monthProgressPercent}%, 8px)))))`;
                 }
                 // Update aria attributes
+                fillBar.setAttribute('aria-labelledby', monthTitleId);
                 fillBar.setAttribute('aria-valuenow', monthProgressPercent.toFixed(1));
                 fillBar.setAttribute('aria-valuetext', Math.round(monthProgressPercent) + '% through');
             }
-        }
-
-        // Update the percent label in the month progress row to show the month percent
-        const monthPercentLabelSpan = monthProgressRow.querySelector('span[class*="text-footnote"][class*="text-secondary"]');
-        if (monthPercentLabelSpan) {
-            monthPercentLabelSpan.textContent = Math.round(monthProgressPercent) + '% through';
         }
 
         // Insert the month progress row after the spend row
@@ -513,24 +420,24 @@
             addProjectionOverlay(existingMeter, (projectedSpend / amounts.limit) * 100);
         }
 
-        // Add budget per business day text below the spend amount (inside left container)
-        if (!leftContainer.querySelector('[data-budget-per-day]')) {
+        // Add budget per business day text below the spend amount (under the reset text)
+        if (!resetTextDiv.querySelector('[data-budget-per-day]')) {
             const budgetDiv = document.createElement('div');
             budgetDiv.className = 'text-footnote text-secondary';
             budgetDiv.setAttribute('data-budget-per-day', 'true');
             budgetDiv.style.marginTop = '0.25rem';
             budgetDiv.textContent = 'Budget: ' + formatCurrency(budgetPerBusinessDay) + ' / day';
-            leftContainer.appendChild(budgetDiv);
+            resetTextDiv.appendChild(budgetDiv);
         }
 
         // Add projected end-of-month spend below the budget line
-        if (projectedSpend !== null && !leftContainer.querySelector('[data-projected-spend]')) {
+        if (projectedSpend !== null && !resetTextDiv.querySelector('[data-projected-spend]')) {
             const projectionDiv = document.createElement('div');
             projectionDiv.className = 'text-footnote text-secondary';
             projectionDiv.setAttribute('data-projected-spend', 'true');
             projectionDiv.style.marginTop = '0.25rem';
             projectionDiv.textContent = 'Projected: ' + formatCurrency(projectedSpend) + ' by reset';
-            leftContainer.appendChild(projectionDiv);
+            resetTextDiv.appendChild(projectionDiv);
         }
 
         console.log('[claudeBudgetPacer] injected month progress row');
