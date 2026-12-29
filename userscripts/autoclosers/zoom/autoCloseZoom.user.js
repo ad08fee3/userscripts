@@ -1,13 +1,13 @@
 // ==UserScript==
 // @name         autoCloseZoom
-// @version      1.2
+// @version      1.3
 // @description  Automatically closes Zoom meeting launch tabs once the app launches.
 // @match        https://*.zoom.us/j/*
 // @match        https://*.zoom.us/wc/*
 // @match        https://*.zoom.us/s/*
 // @downloadURL  https://github.com/ad08fee3/userscripts/raw/refs/heads/main/userscripts/autoclosers/zoom/autoCloseZoom.user.js
 // @updateURL    https://github.com/ad08fee3/userscripts/raw/refs/heads/main/userscripts/autoclosers/zoom/autoCloseZoom.user.js
-// @require      https://raw.githubusercontent.com/ad08fee3/userscripts/lib-v1/lib/autoCloser.js
+// @require      https://raw.githubusercontent.com/ad08fee3/userscripts/lib-v2/lib/autoCloser.js
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        window.close

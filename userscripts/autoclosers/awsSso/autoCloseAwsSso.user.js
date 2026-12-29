@@ -1,11 +1,11 @@
 // ==UserScript==
 // @name         autoCloseAwsSso
-// @version      1.4
+// @version      1.5
 // @description  Automatically closes AWS SSO tabs after login.
 // @include      /^http:\/\/127\.0\.0\.1:\d+\/.*$/
 // @downloadURL  https://github.com/ad08fee3/userscripts/raw/refs/heads/main/userscripts/autoclosers/awsSso/autoCloseAwsSso.user.js
 // @updateURL    https://github.com/ad08fee3/userscripts/raw/refs/heads/main/userscripts/autoclosers/awsSso/autoCloseAwsSso.user.js
-// @require      https://raw.githubusercontent.com/ad08fee3/userscripts/lib-v1/lib/autoCloser.js
+// @require      https://raw.githubusercontent.com/ad08fee3/userscripts/lib-v2/lib/autoCloser.js
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        window.close

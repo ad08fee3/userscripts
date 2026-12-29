@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         autoCloseSlack
-// @version      1.3
+// @version      1.4
 // @description  Automatically closes Slack redirect pages once the app launches.
 // @match        https://*.slack.com/archives/*
 // @match        https://*.slack.com/app_redirect*
@@ -8,7 +8,7 @@
 // @match        https://*.enterprise.slack.com/?redir=*signin_redirect*
 // @downloadURL  https://github.com/ad08fee3/userscripts/raw/refs/heads/main/userscripts/autoclosers/slack/autoCloseSlack.user.js
 // @updateURL    https://github.com/ad08fee3/userscripts/raw/refs/heads/main/userscripts/autoclosers/slack/autoCloseSlack.user.js
-// @require      https://raw.githubusercontent.com/ad08fee3/userscripts/lib-v1/lib/autoCloser.js
+// @require      https://raw.githubusercontent.com/ad08fee3/userscripts/lib-v2/lib/autoCloser.js
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        window.close
